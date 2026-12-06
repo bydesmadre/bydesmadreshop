@@ -804,6 +804,11 @@ document.getElementById("abrir-buzon").addEventListener("click", abrirBuzon);
 pintarTodo();
 avisarAvance();
 const params = new URLSearchParams(location.search);
+/* Enlace directo al buzón: bydesmadre.es/navidad/?buzon (o #buzon) lo abre sin haber hecho misiones */
+if (params.has("buzon") || location.hash === "#buzon") {
+  history.replaceState(null, "", location.pathname);
+  setTimeout(abrirBuzon, 300);
+}
 if (params.has("reiniciar")) {
   try { localStorage.removeItem(CLAVE); } catch (e) {}
   progreso = { cumplidas: [], abiertas: [] };
