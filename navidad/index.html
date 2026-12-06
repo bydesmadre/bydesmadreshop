@@ -385,7 +385,36 @@ const MISIONES = [
 const CLAVE = "ayudemos-al-grinch-v1";
 let progreso = { cumplidas: [], abiertas: [] };
 try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g && Array.isArray(g.cumplidas)) progreso = g; } catch (e) {}
-function guardar(){ try { localStorage.setItem(CLAVE, JSON.stringify(progreso)); } catch (e) {} }
+function guardar(){ try { localStorage.setItem(CLAVE, JSON.stringify(progreso)); } catch (e) {} avisarAvance(); }
+
+/* --- Aviso anónimo del avance al script (sin datos personales) --- */
+const CLAVE_ENVIADOS = "ayudemos-al-grinch-enviados";
+let enviando = false;
+function idFamilia(){
+  try {
+    let id = localStorage.getItem("ayudemos-al-grinch-familia");
+    if (!id) { id = Math.random().toString(36).slice(2, 12); localStorage.setItem("ayudemos-al-grinch-familia", id); }
+    return id;
+  } catch (e) { return ""; }
+}
+function avisarAvance(){
+  if (!CONFIG.fotosURL || enviando) return;
+  let enviados = [];
+  try { enviados = JSON.parse(localStorage.getItem(CLAVE_ENVIADOS)) || []; } catch (e) {}
+  const eventos = [];
+  for (let n = 1; n <= 5; n++){
+    if (abierta(n) && !enviados.includes("abre-" + n)) eventos.push("abre-" + n);
+    if (cumplida(n) && !enviados.includes("cumple-" + n)) eventos.push("cumple-" + n);
+  }
+  const familia = idFamilia();
+  if (!eventos.length || !familia) return;
+  enviando = true;
+  fetch(CONFIG.fotosURL, { method: "POST", keepalive: true, body: JSON.stringify({ tipo: "avance", familia, eventos }) })
+    .then(r => r.json())
+    .then(j => { if (j && j.ok) { try { localStorage.setItem(CLAVE_ENVIADOS, JSON.stringify(enviados.concat(eventos))); } catch (e) {} } })
+    .catch(() => {})
+    .finally(() => { enviando = false; });
+}
 
 const normal = s => (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
 const cumplida = n => progreso.cumplidas.includes(n);
@@ -773,6 +802,7 @@ document.getElementById("abrir-buzon").addEventListener("click", abrirBuzon);
 
 /* --- Arranque --- */
 pintarTodo();
+avisarAvance();
 const params = new URLSearchParams(location.search);
 if (params.has("reiniciar")) {
   try { localStorage.removeItem(CLAVE); } catch (e) {}
