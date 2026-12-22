@@ -532,6 +532,23 @@ pantalla.addEventListener("click", e => { if (e.target === pantalla) cerrarPanta
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !pantalla.hidden) cerrarPantalla(); });
 
 const MENSAJE = Date.now() >= Date.parse("2026-12-25T00:00:00+01:00");
+/* Cuenta las vistas del mensaje: cada móvil cuenta una vez por acción (antes, abre, play, fin) */
+let origenMensaje = "web";
+const vistasEnCurso = new Set();
+function registrarVista(accion){
+  if (!CONFIG.fotosURL || vistasEnCurso.has(accion)) return;
+  const CLAVE_V = "ayudemos-al-grinch-video";
+  let hechas = [];
+  try { hechas = JSON.parse(localStorage.getItem(CLAVE_V)) || []; } catch (e) {}
+  if (hechas.includes(accion)) return;
+  const familia = idFamilia(); if (!familia) return;
+  vistasEnCurso.add(accion);
+  fetch(CONFIG.fotosURL, { method: "POST", keepalive: true, body: JSON.stringify({ tipo: "video", familia, accion, origen: origenMensaje }) })
+    .then(r => r.json())
+    .then(j => { if (j && j.ok) { try { const ya = JSON.parse(localStorage.getItem(CLAVE_V)) || []; ya.push(accion); localStorage.setItem(CLAVE_V, JSON.stringify(ya)); } catch (e) {} } })
+    .catch(() => {})
+    .finally(() => vistasEnCurso.delete(accion));
+}
 function verMensaje(){
   if (!MENSAJE) {
     abrirPantalla(`
@@ -543,6 +560,7 @@ function verMensaje(){
       <div class="acciones"><button class="boton boton-claro" type="button" id="btn-ok-m">Entendido</button></div>
     </div>`);
     document.getElementById("btn-ok-m").addEventListener("click", cerrarPantalla);
+    registrarVista("antes");
     return;
   }
   abrirPantalla(`
@@ -555,6 +573,10 @@ function verMensaje(){
       <div class="acciones"><button class="boton boton-claro" type="button" id="btn-ok-m">Cerrar</button></div>
     </div>`);
   document.getElementById("btn-ok-m").addEventListener("click", cerrarPantalla);
+  registrarVista("abre");
+  const vid = contenido.querySelector("video");
+  vid.addEventListener("play", () => registrarVista("play"));
+  vid.addEventListener("timeupdate", () => { if (vid.duration && vid.currentTime / vid.duration > 0.9) registrarVista("fin"); });
 }
 
 function verCerrada(){
@@ -860,6 +882,7 @@ if (params.has("buzon") || location.hash === "#buzon") {
 }
 /* Mensaje del Grinch: bydesmadre.es/navidad/?mensaje (QR del olivo) */
 if (params.has("mensaje") || location.hash === "#mensaje") {
+  origenMensaje = "qr";
   history.replaceState(null, "", location.pathname);
   setTimeout(verMensaje, 300);
 }
