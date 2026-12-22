@@ -382,6 +382,8 @@ const MISIONES = [
 ];
 
 /* ============================================================ */
+/* Cierre de la gincana: desde el 21 de diciembre ya no se abren misiones nuevas */
+const CERRADA = Date.now() >= Date.parse("2026-12-21T00:00:00+01:00");
 const CLAVE = "ayudemos-al-grinch-v1";
 let progreso = { cumplidas: [], abiertas: [] };
 try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g && Array.isArray(g.cumplidas)) progreso = g; } catch (e) {}
@@ -441,7 +443,8 @@ function pintarPoste(){
   });
   const p = siguientePendiente();
   const caja = document.getElementById("pista-inicio");
-  if (p === null) caja.innerHTML = "<strong>¡Misiones cumplidas!</strong>Gracias por ayudar al Grinch.";
+  if (p === null) caja.innerHTML = "<strong>¡Misiones cumplidas!</strong>Gracias por ayudar al Grinch." + (MENSAJE ? "<br><a href=\"?mensaje\" style=\"color:inherit;font-weight:700\">📬 Ver el mensaje del Grinch</a>" : "");
+  else if (CERRADA) caja.innerHTML = "<strong>Las misiones están cerradas</strong>La gincana terminó el 20 de diciembre. ¡Gracias a todas las familias que habéis participado!" + (MENSAJE ? "<br><a href=\"?mensaje\" style=\"color:inherit;font-weight:700\">📬 Ver el mensaje del Grinch</a>" : "");
   else if (abierta(p)) caja.innerHTML = `<strong>Tienes la misión ${p} abierta</strong>Tócala en el poste para verla.`;
   else caja.innerHTML = `<strong>Busca la señal ${p}</strong>${CONFIG.pistas[p]}`;
 }
@@ -519,6 +522,7 @@ function abrirPantalla(html){
   hoja.focus();
 }
 function cerrarPantalla(){
+  const vid = contenido.querySelector("video"); if (vid) vid.pause();
   pantalla.hidden = true;
   document.body.style.overflow = "";
   if (ultimoFoco) ultimoFoco.focus();
@@ -527,7 +531,49 @@ document.getElementById("cerrar").addEventListener("click", cerrarPantalla);
 pantalla.addEventListener("click", e => { if (e.target === pantalla) cerrarPantalla(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !pantalla.hidden) cerrarPantalla(); });
 
+const MENSAJE = Date.now() >= Date.parse("2026-12-25T00:00:00+01:00");
+function verMensaje(){
+  if (!MENSAJE) {
+    abrirPantalla(`
+    <div class="hoja-cuerpo" style="padding-top:2.4rem">
+      <p class="num">Gincana del Grinch</p>
+      <h2 id="hoja-titulo">📬 El Grinch todavía está grabando…</h2>
+      <p class="intro">Su mensaje para las familias de Ajo llega el <strong>25 de diciembre</strong>.</p>
+      <p>Vuelve ese día a escanear el código. Mientras tanto, síguenos en <a href="https://www.instagram.com/bydesmadre/" target="_blank" rel="noopener">@bydesmadre</a> 👀</p>
+      <div class="acciones"><button class="boton boton-claro" type="button" id="btn-ok-m">Entendido</button></div>
+    </div>`);
+    document.getElementById("btn-ok-m").addEventListener("click", cerrarPantalla);
+    return;
+  }
+  abrirPantalla(`
+    <div class="hoja-cuerpo" style="padding-top:2.4rem">
+      <p class="num">Gincana del Grinch</p>
+      <h2 id="hoja-titulo">📬 Un mensaje del Grinch</h2>
+      <p class="intro">Para todas las familias de Ajo que le habéis ayudado.</p>
+      <video src="mensaje-grinch.mp4" poster="mensaje-grinch.jpg" controls playsinline preload="metadata" style="width:100%;max-height:70vh;border-radius:10px;background:#000;display:block;margin:1rem 0"></video>
+      <p><strong>Esto no acaba aquí…</strong> Síguenos en <a href="https://www.instagram.com/bydesmadre/" target="_blank" rel="noopener">@bydesmadre</a> para no perderte lo próximo 👀</p>
+      <div class="acciones"><button class="boton boton-claro" type="button" id="btn-ok-m">Cerrar</button></div>
+    </div>`);
+  document.getElementById("btn-ok-m").addEventListener("click", cerrarPantalla);
+}
+
+function verCerrada(){
+  abrirPantalla(`
+    <div class="hoja-cuerpo" style="padding-top:2.4rem">
+      <p class="num">Gincana del Grinch</p>
+      <h2 id="hoja-titulo">Las misiones ya están cerradas</h2>
+      <p class="intro">La gincana terminó el 20 de diciembre.</p>
+      <p>¡Gracias a todas las familias que habéis ayudado al Grinch a recuperar el espíritu de la Navidad!</p>
+      <p>Si completaste las cinco misiones, ya sabes lo que te espera… 🤫</p>
+      <div class="acciones">${MENSAJE ? `<button class="boton" type="button" id="btn-msg-c">📬 Ver el mensaje del Grinch</button>` : ""}<button class="boton${MENSAJE ? " boton-claro" : ""}" type="button" id="btn-buzon-c">Ver el buzón del Grinch</button><button class="boton boton-claro" type="button" id="btn-ok-c">Entendido</button></div>
+    </div>`);
+  if (MENSAJE) document.getElementById("btn-msg-c").addEventListener("click", verMensaje);
+  document.getElementById("btn-buzon-c").addEventListener("click", abrirBuzon);
+  document.getElementById("btn-ok-c").addEventListener("click", cerrarPantalla);
+}
+
 function verMision(n){
+  if (CERRADA && !cumplida(n)) { verCerrada(); return; }
   if (n === 5){
     const primera = !cumplida(5);
     if (primera) { progreso.cumplidas.push(5); recien = 5; guardar(); pintarTodo(); }
@@ -715,8 +761,9 @@ function verFinal(celebra){
       <h2 id="hoja-titulo" class="celebra" style="font-size:2.6rem">¡Lo has conseguido!</h2>
       <p class="intro">Gracias a tu ayuda, el Grinch ha recuperado el espíritu de la Navidad.</p>
       <div class="instruccion"><strong>A partir del 25 de diciembre</strong>Ve al olivo del parque, cerca del buzón, y busca tu deseo. Antes de esa fecha no lo encontrarás: el Grinch todavía los está preparando.</div>
-      <div class="acciones"><button class="boton" type="button" id="btn-buzon">Ver el buzón del Grinch</button><button class="boton boton-claro" type="button" id="btn-celebrar">¡Celebrarlo otra vez! 🎉</button></div>
+      <div class="acciones">${MENSAJE ? `<button class="boton" type="button" id="btn-msg">📬 Ver el mensaje del Grinch</button>` : ""}<button class="boton${MENSAJE ? " boton-claro" : ""}" type="button" id="btn-buzon">Ver el buzón del Grinch</button><button class="boton boton-claro" type="button" id="btn-celebrar">¡Celebrarlo otra vez! 🎉</button></div>
     </div>`);
+  if (MENSAJE) document.getElementById("btn-msg").addEventListener("click", verMensaje);
   document.getElementById("btn-buzon").addEventListener("click", abrirBuzon);
   document.getElementById("btn-celebrar").addEventListener("click", celebrar);
   if (celebra) setTimeout(celebrar, 350);
@@ -743,6 +790,7 @@ function usarCodigo(valor, desdeQR){
   if (!c){ msg.className = "mensaje error"; msg.textContent = "Escribe el código que hay detrás de la señal."; return; }
   const n = CONFIG.codigos.map(normal).indexOf(c) + 1;
   if (!n){ msg.className = "mensaje error"; msg.textContent = "Ese código no existe. Revisa que esté bien escrito: lo tienes en la parte de atrás de la señal."; return; }
+  if (CERRADA && !cumplida(n)) { verCerrada(); return; }
   if (abierta(n)) { verMision(n); return; }
   if (!puedeAbrir(n)) { avisoOrden(n, siguientePendiente()); return; }
   progreso.abiertas.push(n); recien = n; guardar(); pintarTodo();
@@ -758,6 +806,7 @@ document.getElementById("campo-codigo").addEventListener("input", () => {
 document.getElementById("poste").addEventListener("click", e => {
   const b = e.target.closest(".senal"); if (!b) return;
   const n = +b.dataset.n;
+  if (CERRADA && !cumplida(n)) { verCerrada(); return; }
   if (abierta(n)) verMision(n);
   else if (!puedeAbrir(n)) avisoOrden(n, siguientePendiente());
   else {
@@ -808,6 +857,11 @@ const params = new URLSearchParams(location.search);
 if (params.has("buzon") || location.hash === "#buzon") {
   history.replaceState(null, "", location.pathname);
   setTimeout(abrirBuzon, 300);
+}
+/* Mensaje del Grinch: bydesmadre.es/navidad/?mensaje (QR del olivo) */
+if (params.has("mensaje") || location.hash === "#mensaje") {
+  history.replaceState(null, "", location.pathname);
+  setTimeout(verMensaje, 300);
 }
 if (params.has("reiniciar")) {
   try { localStorage.removeItem(CLAVE); } catch (e) {}
